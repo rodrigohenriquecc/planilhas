@@ -108,10 +108,7 @@ let dados = {
 
 // ═══════════════════════ 3) URLs dos CSVs do Google Drive
 const CSV_URLS = {
-  // URLs públicas do Google Drive (compartilhado entre 4 usuários)
-  // Usando formato /export?format=csv que funciona melhor
-  linhasPorTrecho: 'https://docs.google.com/spreadsheets/d/1r-7wdW8IwNhDMmGJ_QoflML-Mo1wvgAuw6ILK_LFlpo/export?format=csv',
-  mapaDeCalor: 'https://docs.google.com/spreadsheets/d/1IcM6qrF9JpZlJ6c6P1pvb8O5bhmdgDz4gKCtf8V2JUg/export?format=csv', 
+  // URL pública do Google Drive para Pontos de Interesse
   pontosDeInteresse: 'https://docs.google.com/spreadsheets/d/1Zxrq6L68fkTuygCE6yVVLOb9wU0UhoQfQHOMm_Xr8RI/export?format=csv'
 };
 
@@ -234,20 +231,37 @@ function obterCoordenadaReal(rodovia, km) {
       }
     }
   }
-  // Fallback: sistema antigo
-  // ...existing code...
-  if (!metadadosRodovias[rodovia]) {
+  // Tenta match aproximado da rodovia
+  let rodoviaMatch = rodovia;
+  if (!indexMalhaOficial[rodovia] && !metadadosRodovias[rodovia]) {
+    // Limpa o nome da rodovia para melhor matching
     const rodoviaLimpa = rodovia.replace(/ Vang| Jon| Madri| Obragen| Ellenco| Vale/g, '').trim();
+    const rodoviaNum = rodoviaLimpa.match(/[A-Z]{2,3}\s*\d+/)?.[0] || rodoviaLimpa;
+    
+    // Tenta encontrar match nos metadados
     const possiveisNomes = Object.keys(metadadosRodovias).filter(r => 
-      r.includes(rodoviaLimpa) || rodoviaLimpa.includes(r.split(' ')[0] + ' ' + r.split(' ')[1])
+      r.includes(rodoviaNum) || rodoviaNum.includes(r.split(' ')[0] + ' ' + r.split(' ')[1])
     );
-    if (possiveisNomes.length === 0) {
+    
+    // Tenta encontrar match na malha oficial
+    const possiveisMalha = Object.keys(indexMalhaOficial).filter(r => 
+      r.includes(rodoviaNum) || rodoviaNum.includes(r.split(' ')[0] + ' ' + r.split(' ')[1])
+    );
+    
+    if (possiveisMalha.length > 0) {
+      rodoviaMatch = possiveisMalha[0];
+      console.log(`🔄 Rodovia renomeada: ${rodovia} -> ${rodoviaMatch}`);
+    } else if (possiveisNomes.length > 0) {
+      rodoviaMatch = possiveisNomes[0];
+      console.log(`🔄 Rodovia renomeada: ${rodovia} -> ${rodoviaMatch}`);
+    } else {
       console.warn(`⚠️ Rodovia não encontrada nos metadados: ${rodovia}`);
       return null;
     }
-    rodovia = possiveisNomes[0];
   }
-  const trechos = metadadosRodovias[rodovia];
+  
+  // Fallback: sistema antigo
+  const trechos = metadadosRodovias[rodoviaMatch];
   if (!trechos || trechos.length === 0) return null;
   const trecho = trechos.find(t => km >= t.kmInicial && km <= t.kmFinal);
   if (!trecho) {
@@ -318,13 +332,18 @@ async function carregarCSV(url, nome) {
       Papa.parse(csvText, {
         header: true,
         skipEmptyLines: true,
-        transform: (value) => value.trim(),
+        transform: (value) => value.trim().replace(/\n/g, ' '), // Remove quebras de linha dentro dos campos
         complete: (results) => {
           if (results.errors.length > 0) {
             console.warn(`⚠️ Avisos no parsing de ${nome}:`, results.errors);
           }
-          console.log(`✅ ${nome} carregado: ${results.data.length} registros`);
-          resolve(results.data);
+          // Remove linhas vazias ou inválidas
+          const dadosValidos = results.data.filter(row => {
+            return row.rodovia && row.rodovia.trim() !== '';
+          });
+          console.log(`✅ ${nome} carregado: ${dadosValidos.length} registros válidos`);
+          console.log(`📋 Amostra do primeiro registro:`, dadosValidos[0]);
+          resolve(dadosValidos);
         },
         error: (error) => {
           console.error(`❌ Erro no parsing de ${nome}:`, error);
@@ -343,7 +362,7 @@ async function carregarCSV(url, nome) {
  */
 async function carregarTodosDados() {
   console.log("🚀 Iniciando carregamento de dados...");
-  
+
   try {
     // Carrega metadados primeiro para ter coordenadas disponíveis
     console.log("📍 Carregando metadados das rodovias...");
@@ -351,25 +370,21 @@ async function carregarTodosDados() {
       carregarMetadadosRodovias(),
       carregarMalhaOficial()
     ]);
-    // Carrega todos os CSVs em paralelo
-    const [linhas, calor, pontos] = await Promise.all([
-      carregarCSV(CSV_URLS.linhasPorTrecho, 'Linhas por Trecho'),
-      carregarCSV(CSV_URLS.mapaDeCalor, 'Mapa de Calor'),
-      carregarCSV(CSV_URLS.pontosDeInteresse, 'Pontos de Interesse')
-    ]);
-    dados.linhasPorTrecho = linhas;
-    dados.mapaDeCalor = calor;
+
+    // Carrega apenas Pontos de Interesse
+    console.log("📊 Carregando Pontos de Interesse...");
+    const pontos = await carregarCSV(CSV_URLS.pontosDeInteresse, 'Pontos de Interesse');
+
     dados.pontosDeInteresse = pontos;
+
     // Debug: mostra dados carregados
     console.log("📊 DADOS CARREGADOS:");
-    console.log("🛣️ Linhas por Trecho:", dados.linhasPorTrecho);
-    console.log("🔥 Mapa de Calor:", dados.mapaDeCalor);
-    console.log("📍 Pontos de Interesse:", dados.pontosDeInteresse);
+    console.log("📍 Pontos:", pontos.length);
+
     // Renderiza os dados no mapa
-    renderizarLinhasPorTrecho();
-    renderizarMapaDeCalor();
     renderizarPontosDeInteresse();
-    console.log("🎉 Todos os dados carregados e renderizados com sucesso!");
+
+    console.log("🎉 Dados carregados e renderizados!");
     mostrarNotificacao("✅ Dados atualizados com sucesso!", "success");
   } catch (error) {
     console.error("💥 Erro ao carregar dados:", error);
@@ -390,154 +405,31 @@ async function carregarTodosDados() {
 // ═══════════════════════ 5) Funções de Renderização
 
 /**
- * Renderiza as linhas por trecho
- */
-function renderizarLinhasPorTrecho() {
-  console.log("🛣️ Renderizando linhas por trecho...");
-  console.log("📊 Dados recebidos:", dados.linhasPorTrecho);
-  
-  layers.linhas.clearLayers();
-  
-  dados.linhasPorTrecho.forEach((linha, index) => {
-    try {
-      const rodovia = linha.rodovia || `Rodovia ${index + 1}`;
-      const kmInicial = parseFloat(linha.km_inicial) || 0;
-      const kmFinal = parseFloat(linha.km_final) || 0;
-      const cor = linha.cor || '#0000FF';
-      const espessura = parseInt(linha.espessura) || 3;
-      
-      console.log(`🛣️ Processando linha: ${rodovia}, Km ${kmInicial}-${kmFinal}, Cor: ${cor}, Espessura: ${espessura}`);
-      
-      // Gera pontos intermediários para máxima precisão (malha oficial)
-      let pontos = [];
-      if (indexMalhaOficial[rodovia]) {
-        // Seleciona todos os pontos entre kmInicial e kmFinal
-        const kms = Object.keys(indexMalhaOficial[rodovia])
-          .map(k => parseFloat(k.replace(',', '.')))
-          .filter(k => k >= kmInicial && k <= kmFinal)
-          .sort((a, b) => a - b);
-        kms.forEach(k => {
-          const ponto = indexMalhaOficial[rodovia][k.toString().replace('.', ',')];
-          if (ponto && ponto.LOCALIZAÇÃO) {
-            const [lat, lng] = ponto.LOCALIZAÇÃO.split(',').map(c => parseFloat(c.trim()));
-            if (!isNaN(lat) && !isNaN(lng)) pontos.push([lat, lng]);
-          }
-        });
-      }
-      // Se não encontrou pontos, usa sistema antigo
-      if (pontos.length < 2) {
-        const coordInicial = obterCoordenadaReal(rodovia, kmInicial);
-        const coordFinal = obterCoordenadaReal(rodovia, kmFinal);
-        if (coordInicial && coordFinal) {
-          pontos = [
-            [coordInicial.lat, coordInicial.lng],
-            [coordFinal.lat, coordFinal.lng]
-          ];
-        } else {
-          // Fallback: coordenadas baseadas em região São Paulo
-          const latBase = -23.5 - (index * 0.15);
-          const lngBase = -46.6 + (index * 0.2);
-          pontos = [
-            [latBase, lngBase],
-            [latBase - 0.05, lngBase + 0.1]
-          ];
-        }
-      }
-      const linha_geom = L.polyline(pontos, {
-        color: cor,
-        weight: espessura,
-        pane: 'rodoviasPane',
-        opacity: 0.8
-      });
-      // Popup detalhado
-      linha_geom.bindPopup(`
-        <strong>🛣️ ${rodovia}</strong><br>
-        📍 Km ${kmInicial.toFixed(3)} - ${kmFinal.toFixed(3)}<br>
-        🎨 Cor: ${cor}<br>
-        📏 Espessura: ${espessura}px<br>
-        <small>📄 Dados da planilha: Linhas por Trecho</small>
-      `);
-      layers.linhas.addLayer(linha_geom);
-      
-    } catch (error) {
-      console.error(`Erro ao renderizar linha ${index}:`, error, linha);
-    }
-  });
-  
-  console.log(`✅ ${dados.linhasPorTrecho.length} linhas por trecho renderizadas`);
-}
-
-/**
- * Renderiza o mapa de calor
- */
-function renderizarMapaDeCalor() {
-  console.log("🔥 Renderizando mapa de calor...");
-  console.log("📊 Dados recebidos:", dados.mapaDeCalor);
-  
-  if (layers.calor) {
-    mapa.removeLayer(layers.calor);
-  }
-  
-  // Prepara dados para o heatmap usando dados reais da planilha
-  const pontosCalor = dados.mapaDeCalor.map((item, index) => {
-    const rodovia = item.rodovia || `Rodovia ${index + 1}`;
-    const kmInicial = parseFloat(item.km_inicial) || 0;
-    const kmFinal = parseFloat(item.km_final) || 0;
-    const kmMedio = (kmInicial + kmFinal) / 2; // Usa o ponto médio do trecho
-    
-    console.log(`🔥 Processando ponto de calor: ${rodovia}, Km ${kmInicial}-${kmFinal} (médio: ${kmMedio.toFixed(3)})`);
-    
-    // Obtém coordenadas reais baseadas no ponto médio do trecho
-    const coordReal = obterCoordenadaReal(rodovia, kmMedio);
-    let lat, lng;
-    
-    if (coordReal) {
-      lat = coordReal.lat;
-      lng = coordReal.lng;
-      console.log(`✅ Coordenada real para heatmap: ${lat.toFixed(6)}, ${lng.toFixed(6)}`);
-    } else {
-      // Fallback: coordenadas baseadas em região São Paulo
-      lat = -23.6 - (index * 0.1);
-      lng = -46.8 + (index * 0.15);
-      console.warn(`⚠️ Usando coordenada fallback para heatmap: ${rodovia}`);
-    }
-    
-    const intensidade = 0.9; // Intensidade alta para destaque
-    
-    return [lat, lng, intensidade];
-  });
-  
-  if (pontosCalor.length > 0) {
-    layers.calor = L.heatLayer(pontosCalor, {
-      radius: 30,
-      blur: 20,
-      maxZoom: 17,
-      pane: 'overlayPane'
-    }).addTo(mapa);
-    
-    console.log(`✅ Mapa de calor criado com ${pontosCalor.length} pontos`);
-  } else {
-    console.log("⚠️ Nenhum dado para mapa de calor");
-  }
-}
-
-/**
  * Renderiza os pontos de interesse
  */
 function renderizarPontosDeInteresse() {
   console.log("📍 Renderizando pontos de interesse...");
-  console.log("📊 Dados recebidos:", dados.pontosDeInteresse);
-  
+  console.log("📊 Quantidade de pontos:", dados.pontosDeInteresse.length);
+
   layers.pontos.clearLayers();
-  
+
+  if (dados.pontosDeInteresse.length === 0) {
+    console.warn("⚠️ Nenhum ponto de interesse para renderizar!");
+    return;
+  }
+
+  let pontosRenderizados = 0;
   dados.pontosDeInteresse.forEach((ponto, index) => {
     try {
       const rodovia = ponto.rodovia || `Rodovia ${index + 1}`;
-      const km = parseFloat(ponto.km) || 0;
-      const obs = ponto.obs || 'Ponto de interesse';
+      const km = parseFloat(ponto.km?.replace(',', '.')) || 0;
+      // Combina tipo + obs para uma descrição mais completa
+      const tipo = ponto.tipo || '';
+      const obsOriginal = ponto.obs || 'Ponto de interesse';
+      const obs = tipo ? `${tipo} - ${obsOriginal}` : obsOriginal;
       const cor = ponto.cor || '#FF0000';
       const opacidade = parseFloat(ponto.opacidade) || 0.8;
-      const raio = parseInt(ponto.raio) || 30;
+      const raio = parseInt(ponto.raio) || 100; // Reduzi o raio padrão para 100m para melhor visibilidade
       const fotos = ponto.fotos || ''; // NOVA: coluna fotos
       
       console.log(`📍 Processando ponto: ${rodovia} Km ${km}, ${obs}, Cor: ${cor}, Raio: ${raio}m${fotos ? ', Fotos: ✓' : ''}`);
@@ -561,7 +453,7 @@ function renderizarPontosDeInteresse() {
         fillOpacity: opacidade,
         radius: raio,
         pane: 'overlayPane',
-        weight: 2
+        weight: 3
       });
       // Popup simplificado com informações essenciais
       const kmDisplay = formatKmFromRaw(ponto.km) || (km !== undefined ? km.toFixed(3).replace('.', ',') : '0,000');
@@ -596,13 +488,23 @@ function renderizarPontosDeInteresse() {
       popup += `<a href='https://www.google.com/maps/search/?api=1&query=${lat},${lng}' target='_blank' style='color:#1976d2;text-decoration:underline;'>🗺️ Ver no Maps</a>`;
       circulo.bindPopup(popup);
       layers.pontos.addLayer(circulo);
-      
+      pontosRenderizados++;
+
     } catch (error) {
       console.error(`Erro ao renderizar ponto ${index}:`, error, ponto);
     }
   });
-  
-  console.log(`✅ ${dados.pontosDeInteresse.length} pontos de interesse renderizados`);
+
+  console.log(`✅ ${pontosRenderizados} de ${dados.pontosDeInteresse.length} pontos de interesse renderizados`);
+
+  // Ajusta o zoom para mostrar todos os pontos
+  if (pontosRenderizados > 0) {
+    const bounds = layers.pontos.getBounds();
+    if (bounds.isValid()) {
+      mapa.fitBounds(bounds, { padding: [50, 50] });
+      console.log("🎯 Mapa ajustado para mostrar todos os pontos");
+    }
+  }
 }
 
 // ═══════════════════════ 6) Funções Utilitárias
@@ -856,19 +758,19 @@ async function carregarMalha() {
  */
 function inicializar() {
   console.log("🚀 Inicializando sistema DR.02...");
-  
+
   // Adiciona controles (REMOVIDO):
   // Pedido: remover o filtro/box "📊 Camadas" (desktop e mobile) sem alterar o restante do site.
   // adicionarControles();
-  
+
   // Carrega dados iniciais
   carregarTodosDados();
-  
+
   // Carrega shapefiles (RCs e malha rodoviária)
   setTimeout(() => {
     carregarRC();
   }, 1000);
-  
+
   // Mostra notificação de boas-vindas
   mostrarNotificacao("🗺️ Sistema DR.02 carregado! Dados colaborativos atualizados.", "success");
 }

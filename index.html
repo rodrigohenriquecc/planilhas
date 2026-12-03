@@ -30,7 +30,7 @@
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js" defer></script>
 
   <!-- script principal -->
-  <script src="assets/js/script_colaborativo.js?v=1.1" defer></script>
+  <script src="assets/js/script_colaborativo.js?v=2.2" defer></script>
 
   <!-- =========== ESTILOS BÁSICOS =========== -->
   <style>
@@ -326,131 +326,11 @@
         justify-content: center;
       }
     }
-    
-    /* ====== BOTÃO DE GEOLOCALIZAÇÃO ====== */
-    .geolocalizacao-container {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      z-index: 1000;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    
-    .btn-geolocalizacao {
-      background: linear-gradient(135deg, #4caf50 0%, #66bb6a 100%);
-      color: white;
-      border: none;
-      border-radius: 50px;
-      width: 56px;
-      height: 56px;
-      font-size: 20px;
-      font-weight: 600;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 4px 16px rgba(76, 175, 80, 0.4);
-      transition: all 0.3s ease;
-      cursor: pointer;
-      position: relative;
-    }
-    
-    .btn-geolocalizacao:hover {
-      background: linear-gradient(135deg, #43a047 0%, #4caf50 100%);
-      transform: translateY(-2px);
-      box-shadow: 0 6px 20px rgba(76, 175, 80, 0.5);
-    }
-    
-    .btn-geolocalizacao:active {
-      transform: translateY(0px);
-      box-shadow: 0 2px 12px rgba(76, 175, 80, 0.4);
-    }
-    
-    .btn-geolocalizacao.ativo {
-      background: linear-gradient(135deg, #f44336 0%, #ef5350 100%);
-      box-shadow: 0 4px 16px rgba(244, 67, 54, 0.4);
-      animation: pulse 2s infinite;
-    }
-    
-    .btn-geolocalizacao.ativo:hover {
-      background: linear-gradient(135deg, #d32f2f 0%, #f44336 100%);
-      box-shadow: 0 6px 20px rgba(244, 67, 54, 0.5);
-    }
-    
-    @keyframes pulse {
-      0% {
-        box-shadow: 0 4px 16px rgba(244, 67, 54, 0.4);
-      }
-      50% {
-        box-shadow: 0 4px 16px rgba(244, 67, 54, 0.7), 0 0 0 10px rgba(244, 67, 54, 0.1);
-      }
-      100% {
-        box-shadow: 0 4px 16px rgba(244, 67, 54, 0.4);
-      }
-    }
-    
-    .geolocalizacao-info {
-      background: rgba(255, 255, 255, 0.95);
-      border-radius: 12px;
-      padding: 8px 12px;
-      margin-bottom: 8px;
-      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.15);
-      font-size: 12px;
-      color: #333;
-      text-align: center;
-      min-width: 160px;
-      backdrop-filter: blur(5px);
-      display: none;
-    }
-    
-    .geolocalizacao-info.ativo {
-      display: block;
-    }
-    
-    @media (max-width: 768px) {
-      .geolocalizacao-container {
-        bottom: 15px;
-        right: 15px;
-      }
-      
-      .btn-geolocalizacao {
-        width: 50px;
-        height: 50px;
-        font-size: 18px;
-      }
-      
-      .geolocalizacao-info {
-        font-size: 11px;
-        padding: 6px 10px;
-        min-width: 140px;
-      }
-    }
-    
-    @media (max-width: 480px) {
-      .geolocalizacao-container {
-        bottom: 12px;
-        right: 12px;
-      }
-      
-      .btn-geolocalizacao {
-        width: 45px;
-        height: 45px;
-        font-size: 16px;
-      }
-      
-      .geolocalizacao-info {
-        font-size: 10px;
-        padding: 5px 8px;
-        min-width: 120px;
-      }
-    }
     /* ====== LEGENDA DE ATUALIZAÇÃO ====== */
     .legenda-atualizacao {
       position: fixed;
-      left: 89%;
-      top: 31%;
-      transform: translateY(-50%);
+      right: 20px;
+      bottom: 20px;
       background: rgba(255,255,255,0.96);
       border-radius: 8px;
       padding: 8px 10px;
@@ -484,14 +364,16 @@
     .dot.preta { background: #000; }
 
     @media (max-width: 700px) {
-      .legenda-atualizacao { left: 12px; top: auto; bottom: 20px; transform: none; min-width: 140px; }
+      .legenda-atualizacao {
+        right: 12px;
+        bottom: 12px;
+        min-width: 140px;
+      }
     }
     @media (max-width: 480px) {
       .legenda-atualizacao {
-        left: auto;
-        right: 12px;
-        bottom: 80px;
-        transform: none;
+        right: 8px;
+        bottom: 8px;
         min-width: 120px;
         font-size: 12px;
       }
@@ -596,7 +478,6 @@
 
       .planilhas-container,
       .legenda-atualizacao,
-      .geolocalizacao-container,
       .import-card {
         position: relative;
         top: auto;
@@ -616,23 +497,6 @@
         min-width: 100%;
         width: 100%;
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
-      }
-
-      .geolocalizacao-container {
-        flex-direction: row;
-        align-items: center;
-        gap: 12px;
-      }
-      .geolocalizacao-info {
-        position: relative;
-        display: block;
-        min-width: 0;
-        flex: 1;
-      }
-      .btn-geolocalizacao {
-        width: 56px;
-        height: 56px;
-        flex: 0 0 56px;
       }
 
       .import-card {
@@ -659,14 +523,8 @@
     <div class="sheet-content">
       <!-- Botões de Acesso às Planilhas -->
       <div class="planilhas-container">
-        <a href="https://docs.google.com/spreadsheets/d/1Zxrq6L68fkTuygCE6yVVLOb9wU0UhoQfQHOMm_Xr8RI/edit?gid=1698628532#gid=1698628532" target="_blank" class="btn-planilha btn-pontos">
+        <a href="https://docs.google.com/spreadsheets/d/1Zxrq6L68fkTuygCE6yVVLOb9wU0UhoQfQHOMm_Xr8RI/edit?usp=sharing" target="_blank" class="btn-planilha btn-pontos">
           Pontos de Interesse
-        </a>
-        <a href="https://docs.google.com/spreadsheets/d/1IcM6qrF9JpZlJ6c6P1pvb8O5bhmdgDz4gKCtf8V2JUg/edit?usp=drive_link" target="_blank" class="btn-planilha btn-calor">
-          Mapa de Calor
-        </a>
-        <a href="https://docs.google.com/spreadsheets/d/1r-7wdW8IwNhDMmGJ_QoflML-Mo1wvgAuw6ILK_LFlpo/edit?usp=drive_link" target="_blank" class="btn-planilha">
-          Linhas por Trecho
         </a>
       </div>
 
@@ -676,17 +534,6 @@
         <div class="legenda-item"><span class="dot azul" aria-hidden="true"></span> Atual (6 meses ou menos)</div>
         <div class="legenda-item"><span class="dot vermelha" aria-hidden="true"></span> 6 meses sem atualizar</div>
         <div class="legenda-item"><span class="dot preta" aria-hidden="true"></span> Sem fresa no local</div>
-      </div>
-
-      <!-- Geolocalização -->
-      <div class="geolocalizacao-container">
-        <div id="geolocalizacaoInfo" class="geolocalizacao-info">
-          <div id="geoStatus">Clique para ativar localização</div>
-          <div id="geoCoordenadas" style="font-size: 10px; margin-top: 2px;"></div>
-        </div>
-        <button id="btnGeolocalizacao" class="btn-geolocalizacao" title="Ativar/Desativar localização em tempo real">
-          📍
-        </button>
       </div>
 
       <!-- Sidebar esquerda -->
